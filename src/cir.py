@@ -2,7 +2,7 @@ import numpy as np
 from scipy.optimize import minimize
 from sklearn.linear_model import LinearRegression
 
-def calibrate_cir_ols(data: np.ndarray, dt: float):
+def calibrate_cir_ols(data: np.ndarray, dt: float) -> tuple[float, float, float]:
     eps = 1e-8
     data = np.asarray(data, dtype=float)
     
@@ -28,6 +28,7 @@ def calibrate_cir_ols(data: np.ndarray, dt: float):
     k = -beta2
     theta = beta1 / k if k != 0 else 0.0
     residuals = y_clean - model.predict(X_clean)
+    # sigma = np.std(residuals, ddof=1)/np.sqrt(dt)
     sigma = np.std(residuals, ddof=1)
 
     print(f"OLS:")
@@ -39,7 +40,7 @@ def calibrate_cir_ols(data: np.ndarray, dt: float):
     return k, theta, sigma
 
 
-def calibrate_cir_mle(data: np.ndarray, dt: float):
+def calibrate_cir_mle(data: np.ndarray, dt: float) -> tuple[float, float, float]:
     eps = 1e-8
     data = np.asarray(data, dtype=float)
     valid_mask = (data >= 0) & (data <= 0.5)
@@ -86,9 +87,8 @@ def calibrate_cir_mle(data: np.ndarray, dt: float):
         return k_ols, theta_ols, sigma_ols
     
 
-def simulate_cir(k, theta, sigma, r0, T, N, Z):
+def simulate_cir(k: float, theta: float, sigma: float, r0: float, T: float, N: int, dt: float, Z: np.ndarray) -> np.ndarray:
     # Схема Эйлера-Муроямы
-    dt = T / N
     r = np.zeros(N+1)
     r[0] = r0
     for t in range(1, N+1):
@@ -97,26 +97,3 @@ def simulate_cir(k, theta, sigma, r0, T, N, Z):
         dr = k * (theta - r_prev) * dt + sigma * np.sqrt(max(r_prev, 0.0)) * np.sqrt(dt) * z
         r[t] = max(r_prev + dr, 0.0)
     return r
-
-# def simulate_cir_with_jumps(k, theta, sigma, r0, T, N, lambda_jump, jump_mean, Z, rng=None):
-#     if rng is None:
-#         rng = np.random.default_rng()
-
-#     dt = T / N
-#     r = np.zeros(N+1)
-#     r[0] = r0
-#     for t in range(1, N+1):
-#         r_prev = r[t-1]
-#         z = Z[t-1]
-#         # Brownian part
-#         dr = k * (theta - r_prev) * dt + sigma * np.sqrt(max(r_prev, 0.0)) * np.sqrt(dt) * z
-
-#         # Poisson trial: число джампов в маленьком интервале ~ Poisson(lambda*dt)
-#         n_jumps = rng.poisson(lam=lambda_jump * dt)
-#         if n_jumps > 0:
-#             # если несколько джампов — суммируем (здесь берем экспоненциальное распределение амплитуд)
-#             jumps = rng.exponential(scale=jump_mean, size=n_jumps)
-#             dr += jumps.sum()
-
-#         r[t] = max(r_prev + dr, 0.0)
-#     return r
